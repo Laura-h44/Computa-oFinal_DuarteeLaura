@@ -1,107 +1,69 @@
-/*
- * Basic Arduino Template - Blink
- * ------------------------------
- * Blinks an LED connected to pin 13, once per second.
- *
- * Wiring: plug the LED straight into the top header of the UNO.
- *   - long leg  (+, anode)   -> pin 13
- *   - short leg (-, cathode) -> GND (right next to pin 13)
- *   (a 220 ohm resistor in series is the safer habit for LEDs)
- * The UNO's built-in "L" LED is also on pin 13, so it blinks too.
- *
- *              _____
- *             /     \
- *             | LED |
- *             |_____|
- *              |   |
- *          (-) |   | (+)
- *       short  |   |  long leg
- *   +----------|---|--------------------------------+
- *   |  AREF  GND  13   12   11   10    9    8      |
- *   |                                               |
- *   |  [USB]          ARDUINO UNO                   |
- *   |                                               |
- *   |  [PWR]                                        |
- *   +-----------------------------------------------+
- *
- * Every Arduino sketch has two required functions:
- *   setup() -> runs ONCE when the board powers on or is reset
- *   loop()  -> runs AGAIN AND AGAIN, forever, after setup() finishes
- *
- * In PlatformIO (unlike the Arduino IDE) we must include Arduino.h
- * ourselves. It gives us pinMode(), digitalWrite(), delay(), etc.
- */
 #include <Arduino.h>
 
-// ---------------------------------------------------------------------------
-// Global variables
-// Declared OUTSIDE any function, so setup(), loop() and any other
-// function can use them. Their values are kept between loop() runs.
-// ---------------------------------------------------------------------------
+const int pinoBotao = 2;
+const int pinoSpeaker = 4;
 
-// The pin our LED is connected to. "const" means it can never change.
-const int ledPin = 13;
+String padraoAtual = "";
+unsigned long tempoPressionado = 0;
+unsigned long tempoSolto = 0;
+bool botaoAnterior = LOW;
 
-// An "int" stores a whole number (no decimals), e.g. -3, 0, 500.
-// Here it holds how long the LED stays on/off, in milliseconds.
-int blinkDelay = 500;
+void traduzirPadrao(String padrao);
+void tocarConfirmacao(int frequencia);
 
-// A "bool" (boolean) stores only two values: true or false.
-// It remembers whether the LED should be on (true) or off (false).
-// We start with the LED off.
-bool ledIsOn = false;
-
-// ---------------------------------------------------------------------------
-// A dummy function
-// Functions let us give a name to a block of code and reuse it.
-//   void          -> this function does not return any value
-//   sayHello      -> the function's name
-//   ()            -> it takes no inputs (parameters)
-// It isn't needed for blinking - it's here to show how functions work.
-// ---------------------------------------------------------------------------
-void sayHello()
-{
-  Serial.println("Hello from sayHello()!");
-}
-
-// ---------------------------------------------------------------------------
-// setup(): runs once at the start
-// ---------------------------------------------------------------------------
-void setup()
-{
-  // Tell the board that ledPin is an OUTPUT (we send voltage out of it).
-  pinMode(ledPin, OUTPUT);
-
-  // Start serial communication at 9600 baud so we can print messages.
-  // Open the PlatformIO Serial Monitor to read them (speed must match:
-  // see monitor_speed in platformio.ini).
+void setup() {
+  pinMode(pinoBotao, INPUT);
+  pinMode(pinoSpeaker, OUTPUT);
   Serial.begin(9600);
-
-  // Call (use) our dummy function.
-  sayHello();
 }
 
-// ---------------------------------------------------------------------------
-// loop(): runs forever
-// ---------------------------------------------------------------------------
-void loop()
-{
-  // Flip the boolean: "!" means NOT, so true becomes false and
-  // false becomes true. Each time loop() runs, the state swaps.
-  ledIsOn = !ledIsOn;
+void loop() {
+  bool estadoBotao = digitalRead(pinoBotao);
 
-  // Use the boolean to decide what to do.
-  if (ledIsOn)
-  {
-    digitalWrite(ledPin, HIGH); // HIGH = 5V on the pin -> LED on
-    Serial.println("LED is ON");
-  }
-  else
-  {
-    digitalWrite(ledPin, LOW); // LOW = 0V on the pin -> LED off
-    Serial.println("LED is OFF");
+  if (estadoBotao == HIGH && botaoAnterior == LOW) {
+    tempoPressionado = millis();
+    tone(pinoSpeaker, 800);
+    delay(20);
   }
 
-  // Wait blinkDelay milliseconds before loop() runs again.
-  delay(blinkDelay);
+  if (estadoBotao == LOW && botaoAnterior == HIGH) {
+    noTone(pinoSpeaker);
+    unsigned long duracao = millis() - tempoPressionado;
+    tempoSolto = millis();
+
+    if (duracao < 300) {
+      padraoAtual += "C";
+    } else {
+      padraoAtual += "L";
+    }
+    delay(20);
+  }
+
+  if (padraoAtual.length() > 0 && estadoBotao == LOW && (millis() - tempoSolto > 1500)) {
+    traduzirPadrao(padraoAtual);
+    padraoAtual = "";
+  }
+
+  botaoAnterior = estadoBotao;
 }
+
+void traduzirPadrao(String padrao) {
+  if (padrao == "CC") {
+    Serial.println("Ola");
+    tocarConfirmacao(1000);
+  } else if (padrao == "LL") {
+    Serial.println("Obrigado");
+    tocarConfirmacao(1200);
+  } else if (padrao == "CLC") {
+    Serial.println("Ajuda");
+    tocarConfirmacao(600);
+  } else {
+    Serial.println("Desconhecido");
+    tocarConfirmacao(300);
+  }
+}
+
+void tocarConfirmacao(int frequencia) {
+  tone(pinoSpeaker, frequencia, 150);
+}
+
